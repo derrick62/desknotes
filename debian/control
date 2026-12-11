@@ -1,0 +1,15 @@
+Source: desknote
+Section: utils
+Priority: optional
+Maintainer: Derrick <TODO@example.com>
+Build-Depends: debhelper-compat (= 13), dh-python, pybuild-plugin-pyproject, python3-all, python3-setuptools
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: desknote
+Architecture: all
+Depends: ${python3:Depends}, ${misc:Depends}, python3 (>= 3.11), python3-gi, gir1.2-gtk-3.0, gir1.2-ayatanaappindicator3-0.1, xfconf
+Description: Sticky notes for the Xfce desktop
+ Notes live on the desktop behind your windows, return where you left them
+ after a reboot, and are captured with one keystroke. Built for Kali Linux.
+ Notes are stored unencrypted.

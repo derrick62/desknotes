@@ -1,0 +1,193 @@
+/* Scoped note styles: isolated from Kali-Dark under .desknote-note */
+
+.desknote-note,
+.desknote-note .note-paper {
+    color: #1e1e1e;
+    background-image: none;
+    border-radius: 0px;
+}
+
+.desknote-note.composited,
+.desknote-note.composited .note-paper {
+    border-radius: 8px;
+}
+
+.desknote-note {
+    border: 1px solid rgba(0, 0, 0, 0.14);
+}
+
+.desknote-note.composited {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.desknote-note.note-active {
+    border: 1px solid rgba(0, 0, 0, 0.24);
+}
+
+.desknote-note.composited.note-active {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.30);
+}
+
+.desknote-note.composited.note-pinned {
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.34);
+}
+
+.desknote-note.note-peek {
+    border: 1px solid #3584e4;
+}
+
+/* Paper colour tokens */
+.desknote-note.note-yellow, .desknote-note.note-yellow .note-paper { background-color: #FFF3A3; background-image: none; color: #1e1e1e; }
+.desknote-note.note-pink,   .desknote-note.note-pink   .note-paper { background-color: #FFC8DD; background-image: none; color: #1e1e1e; }
+.desknote-note.note-green,  .desknote-note.note-green  .note-paper { background-color: #C8EFC5; background-image: none; color: #1e1e1e; }
+.desknote-note.note-blue,   .desknote-note.note-blue   .note-paper { background-color: #C4E0FF; background-image: none; color: #1e1e1e; }
+.desknote-note.note-purple, .desknote-note.note-purple .note-paper { background-color: #DCCBFF; background-image: none; color: #1e1e1e; }
+.desknote-note.note-orange, .desknote-note.note-orange .note-paper { background-color: #FFD6A5; background-image: none; color: #1e1e1e; }
+
+/* Header strip */
+.desknote-note .note-header {
+    min-height: 24px;
+    padding: 0 4px;
+    background-color: rgba(0, 0, 0, 0.08);
+    background-image: none;
+    border: none;
+}
+
+.desknote-note.composited .note-header {
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+}
+
+.desknote-note .note-header button {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    margin: 0 1px;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 4px;
+    box-shadow: none;
+    color: #1e1e1e;
+    -gtk-icon-style: symbolic;
+}
+
+.desknote-note .note-header button image {
+    color: #1e1e1e;
+    -gtk-icon-style: symbolic;
+}
+
+.desknote-note .note-header button:hover {
+    background-color: rgba(0, 0, 0, 0.10);
+}
+
+.desknote-note .note-header button:checked {
+    background-color: rgba(0, 0, 0, 0.16);
+}
+
+.desknote-note .note-header button:focus {
+    outline: 2px solid #1e1e1e;
+    outline-offset: -2px;
+}
+
+.desknote-note .note-color-dot {
+    min-width: 14px;
+    min-height: 14px;
+    border-radius: 7px;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    background-image: none;
+}
+
+.desknote-note.note-yellow .note-color-dot { background-color: #FFF3A3; }
+.desknote-note.note-pink   .note-color-dot { background-color: #FFC8DD; }
+.desknote-note.note-green  .note-color-dot { background-color: #C8EFC5; }
+.desknote-note.note-blue   .note-color-dot { background-color: #C4E0FF; }
+.desknote-note.note-purple .note-color-dot { background-color: #DCCBFF; }
+.desknote-note.note-orange .note-color-dot { background-color: #FFD6A5; }
+
+/* Always-visible state markers */
+.desknote-note .state-marker {
+    color: #4A4A4A;
+    -gtk-icon-style: symbolic;
+    margin: 0 2px;
+}
+
+/* Body typography */
+.desknote-note .note-textview,
+.desknote-note .note-textview text {
+    background-color: transparent;
+    background-image: none;
+    color: #1e1e1e;
+    caret-color: #1e1e1e;
+}
+
+.desknote-note .note-textview text selection {
+    background-color: rgba(0, 0, 0, 0.18);
+    color: #1e1e1e;
+}
+
+.desknote-note.font-sans .note-textview,
+.desknote-note.font-sans .note-rollup-label {
+    font-family: Cantarell, Lato, "DejaVu Sans", sans-serif;
+}
+
+.desknote-note.font-mono .note-textview,
+.desknote-note.font-mono .note-rollup-label {
+    font-family: Hack, "Fira Code", "DejaVu Sans Mono", monospace;
+}
+
+.desknote-note .note-placeholder {
+    color: #4A4A4A;
+    background-color: transparent;
+    background-image: none;
+}
+
+.desknote-note .note-rollup-label {
+    color: #1e1e1e;
+    background-color: transparent;
+    background-image: none;
+}
+
+/* Thin 4px overlay scrollbar */
+.desknote-note scrollbar {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+}
+
+.desknote-note scrollbar slider {
+    min-width: 4px;
+    min-height: 4px;
+    border-radius: 2px;
+    background-color: rgba(0, 0, 0, 0.25);
+    background-image: none;
+}
+
+.desknote-note scrollbar slider:hover {
+    background-color: rgba(0, 0, 0, 0.45);
+}
+
+/* Colour popover swatches (inherits system theme for popover chrome) */
+.color-swatch {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border-radius: 12px;
+    border: 1px solid rgba(0, 0, 0, 0.22);
+    background-image: none;
+    box-shadow: none;
+    color: #1e1e1e;
+    font-weight: bold;
+    font-size: 12px;
+}
+
+.color-swatch.swatch-active {
+    border: 2px solid #1e1e1e;
+}
+
+.swatch-yellow { background-color: #FFF3A3; }
+.swatch-pink   { background-color: #FFC8DD; }
+.swatch-green  { background-color: #C8EFC5; }
+.swatch-blue   { background-color: #C4E0FF; }
+.swatch-purple { background-color: #DCCBFF; }
+.swatch-orange { background-color: #FFD6A5; }

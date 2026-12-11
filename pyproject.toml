@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "desknote"
+version = "0.1.0"
+description = "Sticky notes for the Xfce desktop, built for Kali Linux"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "GPL-3.0-or-later" }
+dependencies = []   # PyGObject (python3-gi) comes from apt, never PyPI
+
+[project.scripts]
+desknote = "desknote.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+desknote = ["data/migrations/*.sql", "ui/style.css"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

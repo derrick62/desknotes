@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Desknote
+Comment=Sticky notes for the Xfce desktop
+Exec=desknote
+Icon=desknote
+Terminal=false
+Categories=Utility;
