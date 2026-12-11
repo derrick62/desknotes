@@ -11,7 +11,7 @@ and take under a second to capture. One key brings them all forward.
 ## Quick start (once packaged)
 
 ```bash
-sudo apt install ./desknote_0.1.0-1_all.deb
+sudo apt install ./desknote_0.2.0-1_all.deb
 desknote new "check nmap results on 10.0.0.5"
 desknote peek          # raise all notes; run again (or Esc) to send them back
 ```

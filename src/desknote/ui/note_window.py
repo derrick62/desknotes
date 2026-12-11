@@ -2,6 +2,7 @@
 """Sticky-note GTK 3 window. Holds no business rules; delegates all mutations to NoteService."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -97,6 +98,10 @@ class NoteWindow(Gtk.Window):
         service: NoteService,
         settings: AppSettings,
         on_new: Callable[[], None],
+        on_peek: Callable[[], None],
+        on_trash_window: Callable[[], None],
+        on_settings: Callable[[], None],
+        on_quit: Callable[[], None],
         on_trash: Callable[[str], None],
         on_undo_trash: Callable[[], None],
         on_unpeek: Callable[[], None],
@@ -106,13 +111,19 @@ class NoteWindow(Gtk.Window):
         self._service = service
         self._settings = settings
         self._on_new = on_new
+        self._on_peek = on_peek
+        self._on_trash_window = on_trash_window
+        self._on_settings = on_settings
+        self._on_quit = on_quit
         self._on_trash = on_trash
         self._on_undo_trash = on_undo_trash
         self._on_unpeek = on_unpeek
+        self._drag_origin: tuple[float, float, int] | None = None
 
         self._peeking = False
         self._hovered = False
         self._menu_open = False
+        self._trashing = False
         self._revealed = not note.blurred
         self._syncing = False
         self._composited = False
@@ -171,6 +182,7 @@ class NoteWindow(Gtk.Window):
         self.connect("button-press-event", self._on_window_press)
         self.connect("configure-event", self._on_configure)
         self.connect("key-press-event", self._on_key_press)
+        self.connect("destroy", self._on_destroy)
         self.connect("delete-event", lambda *_: True)
 
     def _build_ui(self) -> None:
@@ -293,17 +305,29 @@ class NoteWindow(Gtk.Window):
 
         self._textview = Gtk.TextView()
         self._textview.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self._textview.set_pixels_above_lines(3)
+        self._textview.set_pixels_below_lines(3)
+        self._textview.set_pixels_inside_wrap(2)
         self._textview.set_left_margin(12)
         self._textview.set_right_margin(12)
         self._textview.set_top_margin(8)
         self._textview.set_bottom_margin(12)
         self._textview.get_style_context().add_class("note-textview")
-        self._textview.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        self._textview.add_events(
+            Gdk.EventMask.BUTTON_PRESS_MASK
+            | Gdk.EventMask.BUTTON_RELEASE_MASK
+            | Gdk.EventMask.POINTER_MOTION_MASK
+        )
         self._textview.connect("button-press-event", self._on_body_click)
+        self._textview.connect("motion-notify-event", self._on_body_motion)
+        self._textview.connect("button-release-event", self._on_body_release)
+        self._textview.connect("key-press-event", self._on_body_key_press)
 
         buf = self._textview.get_buffer()
+        self._init_text_tags(buf)
         self._syncing = True
         buf.set_text(self.note.content)
+        self._apply_markdown_tags()
         self._syncing = False
         buf.connect("changed", self._on_text_changed)
 
@@ -340,8 +364,8 @@ class NoteWindow(Gtk.Window):
 
         self._root.pack_start(self._content_stack, True, True, 0)
 
-        # Bottom bar: non-intrusive + button (left) and resize grip (right)
-        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        # Bottom bar: non-intrusive + and ⋮ menu (left) and resize grip (right)
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         add_btn = Gtk.Button()
         add_btn.set_image(Gtk.Image.new_from_icon_name("list-add-symbolic", Gtk.IconSize.MENU))
         add_btn.set_tooltip_text("New note (Ctrl+N)")
@@ -350,9 +374,22 @@ class NoteWindow(Gtk.Window):
         add_btn.connect("clicked", lambda *_: self._on_new())
         footer.pack_start(add_btn, False, False, 0)
 
-        spacer = Gtk.Box()
-        spacer.set_hexpand(True)
-        footer.pack_start(spacer, True, True, 0)
+        more_btn = Gtk.MenuButton()
+        more_btn.set_image(Gtk.Image.new_from_icon_name("open-menu-symbolic", Gtk.IconSize.MENU))
+        more_btn.set_tooltip_text("Note menu, formatting, Trash & Settings")
+        more_btn.get_accessible().set_name("More actions")
+        more_btn.get_style_context().add_class("note-add-fab")
+        tools_menu = self._build_tools_menu()
+        tools_menu.connect("show", lambda *_: setattr(self, "_menu_open", True))
+        tools_menu.connect("deactivate", self._on_menu_deactivated)
+        more_btn.set_popup(tools_menu)
+        footer.pack_start(more_btn, False, False, 0)
+
+        footer_drag = Gtk.EventBox()
+        footer_drag.set_hexpand(True)
+        footer_drag.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        footer_drag.connect("button-press-event", self._on_anywhere_drag_press)
+        footer.pack_start(footer_drag, True, True, 0)
 
         grip = Gtk.EventBox()
         grip_area = Gtk.DrawingArea()
@@ -671,6 +708,8 @@ class NoteWindow(Gtk.Window):
         step = [0]
 
         def _tick() -> bool:
+            if self._trashing or not self.get_visible():
+                return False
             step[0] += 1
             t = step[0] / steps
             ease = 1 - (1 - t) * (1 - t)
@@ -685,6 +724,19 @@ class NoteWindow(Gtk.Window):
         """Flush any pending autosave or geometry update immediately."""
         self._save_debouncer.flush()
         self._geom_debouncer.flush()
+
+    def _on_menu_deactivated(self, *_args) -> None:
+        self._menu_open = False
+        if not self._hovered and not self.has_toplevel_focus():
+            self._schedule_hide_controls()
+
+    def _on_destroy(self, *_args) -> None:
+        if self._hide_controls_id:
+            GLib.source_remove(self._hide_controls_id)
+            self._hide_controls_id = 0
+        self._cancel_blur_timers()
+        self._save_debouncer.cancel()
+        self._geom_debouncer.cancel()
 
     def _on_popover_toggled(self, btn: Gtk.ToggleButton) -> None:
         self._menu_open = btn.get_active()
@@ -729,10 +781,108 @@ class NoteWindow(Gtk.Window):
             win.set_cursor(None)
         return False
 
+    def _build_tools_menu(self) -> Gtk.Menu:
+        menu = Gtk.Menu()
+        items = [
+            ("New note (Ctrl+N)", self._on_new),
+            ("Bring all forward (Super+Shift+N)", self._on_peek),
+            (None, None),
+            ("Bold (Ctrl+Shift+B)", lambda: self._wrap_selection("**")),
+            ("Italic (Ctrl+I)", lambda: self._wrap_selection("*")),
+            ("Checklist item (Ctrl+Shift+L)", self._toggle_checklist_line),
+            (None, None),
+            ("Trash…", self._on_trash_window),
+            ("Settings…", self._on_settings),
+            (None, None),
+            ("Quit", self._on_quit),
+        ]
+        for label, cb in items:
+            if label is None:
+                menu.append(Gtk.SeparatorMenuItem())
+            else:
+                item = Gtk.MenuItem(label=label)
+                if cb is not None:
+                    item.connect("activate", lambda _w, fn=cb: fn())
+                menu.append(item)
+        menu.show_all()
+        return menu
+
+    def _init_text_tags(self, buf: Gtk.TextBuffer) -> None:
+        buf.create_tag("bold", weight=Pango.Weight.BOLD)
+        buf.create_tag("italic", style=Pango.Style.ITALIC)
+        buf.create_tag("code", family="monospace", background_rgba=Gdk.RGBA(0, 0, 0, 0.08))
+        buf.create_tag("done", strikethrough=True, foreground_rgba=Gdk.RGBA(0.29, 0.29, 0.29, 0.75))
+
+    def _apply_markdown_tags(self) -> None:
+        buf = self._textview.get_buffer()
+        start, end = buf.get_bounds()
+        for name in ("bold", "italic", "code", "done"):
+            buf.remove_tag_by_name(name, start, end)
+        text = buf.get_text(start, end, True)
+        for m in re.finditer(r"\*\*(.+?)\*\*", text):
+            buf.apply_tag_by_name("bold", buf.get_iter_at_offset(m.start(1)), buf.get_iter_at_offset(m.end(1)))
+        for m in re.finditer(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", text):
+            buf.apply_tag_by_name("italic", buf.get_iter_at_offset(m.start(1)), buf.get_iter_at_offset(m.end(1)))
+        for m in re.finditer(r"`([^`\n]+)`", text):
+            buf.apply_tag_by_name("code", buf.get_iter_at_offset(m.start(1)), buf.get_iter_at_offset(m.end(1)))
+        for m in re.finditer(r"(?m)^[ \t]*(?:[-*] )?\[[xX]\] (.+)$", text):
+            buf.apply_tag_by_name("done", buf.get_iter_at_offset(m.start(1)), buf.get_iter_at_offset(m.end(1)))
+
+    def _wrap_selection(self, marker: str) -> None:
+        buf = self._textview.get_buffer()
+        if not buf.get_has_selection():
+            buf.insert_at_cursor(marker * 2)
+            it = buf.get_iter_at_mark(buf.get_insert())
+            it.backward_chars(len(marker))
+            buf.place_cursor(it)
+            self._textview.grab_focus()
+            return
+        s, e = buf.get_selection_bounds()
+        selected = buf.get_text(s, e, True)
+        if selected.startswith(marker) and selected.endswith(marker) and len(selected) >= 2 * len(marker):
+            replacement = selected[len(marker):-len(marker)]
+        else:
+            replacement = f"{marker}{selected}{marker}"
+        buf.begin_user_action()
+        buf.delete(s, e)
+        buf.insert(s, replacement)
+        buf.end_user_action()
+        self._textview.grab_focus()
+
+    def _toggle_checklist_line(self) -> None:
+        buf = self._textview.get_buffer()
+        it = buf.get_iter_at_mark(buf.get_insert())
+        line_start = buf.get_iter_at_line(it.get_line())
+        line_end = line_start.copy()
+        if not line_end.ends_line():
+            line_end.forward_to_line_end()
+        line = buf.get_text(line_start, line_end, True)
+        buf.begin_user_action()
+        m = re.match(r"^([ \t]*(?:[-*] )?)\[([ xX])\]( ?)(.*)$", line)
+        if m:
+            new_state = "x" if m.group(2) == " " else " "
+            new_line = f"{m.group(1)}[{new_state}]{m.group(3)}{m.group(4)}"
+        else:
+            new_line = f"- [ ] {line}"
+        buf.delete(line_start, line_end)
+        buf.insert(line_start, new_line)
+        buf.end_user_action()
+        self._textview.grab_focus()
+
     def _show_context_menu(self, event: Gdk.EventButton) -> None:
         menu = Gtk.Menu()
         self._menu_open = True
-        menu.connect("deactivate", lambda *_: setattr(self, "_menu_open", False))
+        menu.connect("deactivate", self._on_menu_deactivated)
+
+        new_item = Gtk.MenuItem(label="New note (Ctrl+N)")
+        new_item.connect("activate", lambda *_: self._on_new())
+        menu.append(new_item)
+
+        peek_item = Gtk.MenuItem(label="Bring all forward (Super+Shift+N)")
+        peek_item.connect("activate", lambda *_: self._on_peek())
+        menu.append(peek_item)
+
+        menu.append(Gtk.SeparatorMenuItem())
 
         color_item = Gtk.MenuItem(label="Colour")
         sub = Gtk.Menu()
@@ -758,6 +908,15 @@ class NoteWindow(Gtk.Window):
         menu.append(roll_item)
 
         menu.append(Gtk.SeparatorMenuItem())
+        trash_win_item = Gtk.MenuItem(label="Trash…")
+        trash_win_item.connect("activate", lambda *_: self._on_trash_window())
+        menu.append(trash_win_item)
+
+        settings_item = Gtk.MenuItem(label="Settings…")
+        settings_item.connect("activate", lambda *_: self._on_settings())
+        menu.append(settings_item)
+
+        menu.append(Gtk.SeparatorMenuItem())
         del_item = Gtk.MenuItem(label="Delete (Ctrl+W)")
         del_item.connect("activate", lambda *_: self._trash_self())
         menu.append(del_item)
@@ -766,6 +925,7 @@ class NoteWindow(Gtk.Window):
         menu.popup_at_pointer(event)
 
     def _toggle_rollup(self) -> None:
+        self.flush()
         rolled = not self.note.rolled_up
         self.note = self._service.set_flag(self.note.id, rolled_up=rolled)
         self._apply_rolled_state()
@@ -806,12 +966,101 @@ class NoteWindow(Gtk.Window):
             GLib.source_remove(self._conceal_timer_id)
             self._conceal_timer_id = 0
 
-    def _on_body_click(self, _widget: Gtk.Widget, _event: Gdk.EventButton) -> bool:
+    def _on_anywhere_drag_press(self, _widget: Gtk.Widget, event: Gdk.EventButton) -> bool:
+        if event.button == 1:
+            self.begin_move_drag(event.button, int(event.x_root), int(event.y_root), event.time)
+            return True
+        return False
+
+    def _on_body_click(self, _widget: Gtk.Widget, event: Gdk.EventButton) -> bool:
         if self.note.blurred and not self._revealed:
             self._cancel_blur_timers()
             self._revealed = True
             self._apply_blur_state()
             self._textview.grab_focus()
+            return False
+        if event.button == 1 and event.type == Gdk.EventType.BUTTON_PRESS:
+            # Check if user clicked directly on a [ ] / [x] checkbox token
+            bx, by = self._textview.window_to_buffer_coords(
+                Gtk.TextWindowType.WIDGET, int(event.x), int(event.y)
+            )
+            ok, it = self._textview.get_iter_at_location(bx, by)
+            if ok:
+                buf = self._textview.get_buffer()
+                ls = buf.get_iter_at_line(it.get_line())
+                le = ls.copy()
+                if not le.ends_line():
+                    le.forward_to_line_end()
+                line = buf.get_text(ls, le, True)
+                m = re.match(r"^([ \t]*(?:[-*] )?)\[([ xX])\]", line)
+                if m and m.start(2) - 1 <= it.get_line_offset() <= m.end(2) + 1:
+                    new_state = "x" if m.group(2) == " " else " "
+                    buf.begin_user_action()
+                    s_box = buf.get_iter_at_line_offset(it.get_line(), m.start(2))
+                    e_box = buf.get_iter_at_line_offset(it.get_line(), m.end(2))
+                    buf.delete(s_box, e_box)
+                    buf.insert(s_box, new_state)
+                    buf.end_user_action()
+                    return True
+            if not (event.state & Gdk.ModifierType.SHIFT_MASK):
+                self._drag_origin = (event.x_root, event.y_root, event.time)
+        return False
+
+    def _on_body_motion(self, _widget: Gtk.Widget, event: Gdk.EventMotion) -> bool:
+        if (
+            self._drag_origin is not None
+            and (event.state & Gdk.ModifierType.BUTTON1_MASK)
+            and not (event.state & Gdk.ModifierType.SHIFT_MASK)
+        ):
+            ox, oy, t = self._drag_origin
+            if abs(event.x_root - ox) >= 6 or abs(event.y_root - oy) >= 6:
+                self._drag_origin = None
+                if Gtk.grab_get_current() is self._textview:
+                    Gtk.grab_remove(self._textview)
+                buf = self._textview.get_buffer()
+                buf.place_cursor(buf.get_iter_at_mark(buf.get_insert()))
+                self.begin_move_drag(1, int(ox), int(oy), t)
+                return True
+        return False
+
+    def _on_body_release(self, _widget: Gtk.Widget, _event: Gdk.EventButton) -> bool:
+        self._drag_origin = None
+        return False
+
+    def _on_body_key_press(self, _widget: Gtk.Widget, event: Gdk.EventKey) -> bool:
+        ctrl = bool(event.state & Gdk.ModifierType.CONTROL_MASK)
+        shift = bool(event.state & Gdk.ModifierType.SHIFT_MASK)
+        if ctrl and shift and event.keyval in (Gdk.KEY_B, Gdk.KEY_b):
+            self._wrap_selection("**")
+            return True
+        if ctrl and not shift and event.keyval in (Gdk.KEY_i, Gdk.KEY_I):
+            self._wrap_selection("*")
+            return True
+        if ctrl and shift and event.keyval in (Gdk.KEY_L, Gdk.KEY_l):
+            self._toggle_checklist_line()
+            return True
+        if ctrl and event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            self._toggle_checklist_line()
+            return True
+        if not ctrl and event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            buf = self._textview.get_buffer()
+            it = buf.get_iter_at_mark(buf.get_insert())
+            ls = buf.get_iter_at_line(it.get_line())
+            le = ls.copy()
+            if not le.ends_line():
+                le.forward_to_line_end()
+            line = buf.get_text(ls, le, True)
+            m = re.match(r"^([ \t]*(?:[-*] \[[ xX]\] |\[[ xX]\] |[-*] ))(.*)$", line)
+            if m and it.get_line_offset() == len(line):
+                prefix, rest = m.group(1), m.group(2)
+                buf.begin_user_action()
+                if not rest.strip():
+                    buf.delete(ls, le)
+                else:
+                    next_prefix = re.sub(r"\[[xX]\]", "[ ]", prefix)
+                    buf.insert_at_cursor(f"\n{next_prefix}")
+                buf.end_user_action()
+                return True
         return False
 
     def _on_enter(self, _widget: Gtk.Widget, _event: Gdk.EventCrossing) -> bool:
@@ -867,6 +1116,7 @@ class NoteWindow(Gtk.Window):
 
     def _on_text_changed(self, _buf: Gtk.TextBuffer) -> None:
         self._update_placeholder()
+        self._apply_markdown_tags()
         if not self._syncing:
             self._save_debouncer.poke()
 
@@ -941,6 +1191,9 @@ class NoteWindow(Gtk.Window):
         return False
 
     def _trash_self(self) -> None:
+        if self._trashing:
+            return
+        self._trashing = True
         self.flush()
         self._cancel_blur_timers()
         if not _animations_enabled():
@@ -949,6 +1202,8 @@ class NoteWindow(Gtk.Window):
         step = [0]
 
         def _fade() -> bool:
+            if not self.get_visible():
+                return False
             step[0] += 1
             self.set_opacity(max(0.0, 1.0 - step[0] / 6.0))
             if step[0] >= 6:

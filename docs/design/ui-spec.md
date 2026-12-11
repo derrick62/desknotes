@@ -72,7 +72,9 @@ Adwaita symbolic icons, recoloured to ink via CSS (`-gtk-icon-style: symbolic`, 
   - **Paper (default):** Warm paper palette, auto-hiding header controls (120 ms fade-in on hover/focus, 400 ms fade-out on leave), resting 12px state markers, Cairo bar-mask blur overlay.
   - **Classic:** Classic pastels (`#fff7a8`, `#ffc9de`, `#c9f2c7`, `#c7e2ff`, `#e0ccff`, `#ffd9ae`), always-visible header controls, soft `text-shadow` blur.
   - **Glass:** Pure GTK 3 clear translucent tinted glass (`22%` fill + diagonal sheen + specular border), auto-hiding header controls, frosted-glass blur veil.
-- Header layout: `[●]` (Colour) on the left; `[📌]` (Pin), `[👁]` (Blur), `[🗑]` (Delete) on the right; non-intrusive `+` (New note) in the bottom-left footer.
+- Header layout: `[●]` (Colour) on the left; `[📌]` (Pin), `[👁]` (Blur), `[🗑]` (Delete) on the right; non-intrusive `+` (New note) and `⋮` (menu with Formatting, Bring forward, Trash, Settings, Quit) in the bottom-left footer.
+- **Draggable anywhere:** Dragging from the header, footer, or anywhere inside the body (click-drag ≥ 6px) moves the note; use `Shift+Drag` or double-click to select text.
+- **Text formatting:** Comfortable line spacing (`3px` above/below), live Markdown-lite styling (`**bold**`, `*italic*`, `` `code` ``, `[x]` strikethrough), clickable `[ ]`/`[x]` checklists, and `Enter` auto-continuation for lists (`- `, `* `, `- [ ] `).
 - Empty note shows placeholder "Type a reminder…" in muted ink; disappears on first keystroke and is never saved.
 - Blur reveals on 300 ms hover (default) or click-only per global setting, hides 800 ms after leave or on focus-out.
 - Peek (`Super+Shift+N`) raises all notes without stealing keyboard focus; `Esc` lowers them.

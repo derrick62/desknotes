@@ -197,7 +197,7 @@ class SettingsWindow(Gtk.Window):
         about = Gtk.Label(xalign=0)
         about.set_line_wrap(True)
         about.set_markup(
-            "Desknote 0.1.0 · GPL-3.0-or-later\n"
+            "Desknote 0.2.0 · GPL-3.0-or-later\n"
             "Maintainer: Derick &lt;derickbwalya50@gmail.com&gt;\n"
             "Notes are stored unencrypted (SQLite mode 600).\n"
             "<span size='small'>Kali Linux™ is a trademark of OffSec.</span>"

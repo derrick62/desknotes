@@ -28,3 +28,10 @@ def test_flush_runs_pending_now():
     d = Debouncer(s, lambda: calls.append(1))
     d.poke(); d.flush()
     assert calls == [1] and s.pending is None
+
+
+def test_cancel_prevents_pending():
+    s, calls = FakeScheduler(), []
+    d = Debouncer(s, lambda: calls.append(1))
+    d.poke(); d.cancel()
+    assert calls == [] and s.pending is None

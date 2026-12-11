@@ -1,5 +1,16 @@
+desknote (0.2.0-1) unstable; urgency=medium
+
+  * Add Markdown-lite formatting (**bold**, *italic*, `code`, [x] strikethrough)
+    and clickable checklists with Enter auto-continuation.
+  * Add bottom-left tools menu (Formatting, Bring all forward, Trash, Settings, Quit)
+    and expand right-click header menu.
+  * Enable drag-anywhere (click-drag >= 6px inside body; Shift+Drag to select text).
+  * Harden timer/debouncer cleanup on window destroy and flush before roll-up.
+
+ -- Derick <derickbwalya50@gmail.com>  Fri, 11 Dec 2026 15:53:37 +0200
+
 desknote (0.1.0-1) UNRELEASED; urgency=medium
 
   * Initial scaffold.
 
- -- Derick Bwalya <derickbwalya50@gmail.com>  Fri, 11 Dec 2026 00:00:00 +0000
+ -- Derick <derickbwalya50@gmail.com>  Fri, 11 Dec 2026 00:00:00 +0000

@@ -29,6 +29,12 @@ class Debouncer:
             self._s.cancel(self._handle)
             self._fire()
 
+    def cancel(self) -> None:
+        """Cancel any pending action without running it."""
+        if self._handle is not None:
+            self._s.cancel(self._handle)
+            self._handle = None
+
     def _fire(self) -> None:
         self._handle = None
         self._action()

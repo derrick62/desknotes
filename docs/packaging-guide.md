@@ -11,7 +11,7 @@ If you already have the build tools installed and just want to package your chan
 ```bash
 pytest -v                                  # 1. Make sure all tests & layer rules pass
 dpkg-buildpackage -us -uc -b               # 2. Build ../desknote_<version>_all.deb
-sudo apt install ../desknote_0.1.0-1_all.deb  # 3. Install & test locally
+sudo apt install ../desknote_0.2.0-1_all.deb  # 3. Install & test locally
 fakeroot debian/rules clean                # 4. Clean build artifacts before committing
 ```
 
@@ -63,15 +63,15 @@ dpkg-buildpackage -us -uc -b
 Before sharing or installing, verify the package contents and metadata:
 
 ```bash
-dpkg -c ../desknote_0.1.0-1_all.deb   # Verify all .py, .css, .sql, .desktop, and .svg files are present
-dpkg -I ../desknote_0.1.0-1_all.deb   # Verify Version, Maintainer, Depends, and Recommends
-lintian ../desknote_0.1.0-1_all.deb   # Check for Debian packaging errors (aim for 0 errors)
+dpkg -c ../desknote_0.2.0-1_all.deb   # Verify all .py, .css, .sql, .desktop, and .svg files are present
+dpkg -I ../desknote_0.2.0-1_all.deb   # Verify Version, Maintainer, Depends, and Recommends
+lintian ../desknote_0.2.0-1_all.deb   # Check for Debian packaging errors (aim for 0 errors)
 ```
 
 Install and smoke-test the packaged app:
 
 ```bash
-sudo apt install --reinstall ../desknote_0.1.0-1_all.deb
+sudo apt install --reinstall ../desknote_0.2.0-1_all.deb
 desknote                              # Launches app + tray icon
 desknote new "packaged smoke test"    # Tests D-Bus CLI + GTK window
 desknote quit

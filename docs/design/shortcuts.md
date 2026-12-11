@@ -10,6 +10,8 @@
 | Toggle pin on top | `Ctrl+P` (in note) | |
 | Toggle blur | `Ctrl+B` (in note) | |
 | Roll up / expand | `Ctrl+R` (in note) | |
+| Bold / Italic | `Ctrl+Shift+B` / `Ctrl+I` (in note) | |
+| Toggle checklist / check | `Ctrl+Shift+L` / `Ctrl+Enter` (in note) | |
 | Show trash | | `desknote trash` |
 | Open settings / quit | | `desknote settings` / `desknote quit` |
 
