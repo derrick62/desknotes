@@ -31,13 +31,12 @@ def _menu_item(label: str, shortcut: str | None, cb: Callable[[], None]) -> Gtk.
 
 
 class TrayIcon:
-    """Panel indicator menu: New note, Bring notes forward, Trash (n), Settings…, Quit."""
+    """Panel indicator menu: New note, Bring notes forward, Settings…, Quit."""
 
     def __init__(
         self,
         on_new: Callable[[], None],
         on_peek: Callable[[], None],
-        on_trash: Callable[[], None],
         on_settings: Callable[[], None],
         on_quit: Callable[[], None],
     ):
@@ -48,13 +47,6 @@ class TrayIcon:
         self._menu.append(_menu_item("New note", "Super+N", on_new))
         self._menu.append(_menu_item("Bring notes forward", "Super+Shift+N", on_peek))
         self._menu.append(Gtk.SeparatorMenuItem())
-
-        self._trash_item = Gtk.MenuItem()
-        self._trash_label = Gtk.Label(label="Trash", xalign=0)
-        self._trash_item.add(self._trash_label)
-        self._trash_item.connect("activate", lambda _w: on_trash())
-        self._menu.append(self._trash_item)
-
         self._menu.append(_menu_item("Settings…", None, on_settings))
         self._menu.append(Gtk.SeparatorMenuItem())
         self._menu.append(_menu_item("Quit", None, on_quit))
@@ -76,10 +68,6 @@ class TrayIcon:
             self._status_icon.set_tooltip_text("Desknote")
             self._status_icon.set_visible(True)
             self._status_icon.connect("popup-menu", self._on_popup)
-
-    def update_trash_count(self, count: int) -> None:
-        """Show 'Trash (n)' when count > 0, or 'Trash' when 0."""
-        self._trash_label.set_text(f"Trash ({count})" if count > 0 else "Trash")
 
     def _on_popup(self, _icon: Gtk.StatusIcon, button: int, activate_time: int) -> None:
         self._menu.popup(

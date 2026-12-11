@@ -1,13 +1,16 @@
 desknote (0.2.0-1) unstable; urgency=medium
 
-  * Add Markdown-lite formatting (**bold**, *italic*, `code`, [x] strikethrough)
-    and clickable checklists with Enter auto-continuation.
-  * Add bottom-left tools menu (Formatting, Bring all forward, Trash, Settings, Quit)
+  * Add Markdown-lite formatting (**bold**, *italic*, `code`, [x] strikethrough),
+    round filled bullets (• ), and clickable checklists with Enter auto-continuation.
+  * Add per-note text Undo (Ctrl+Z) and Redo (Ctrl+Shift+Z / Ctrl+Y).
+  * Remove Trash component; deleting a note removes it permanently.
+  * Increase default new-note size to 420x380 px and preserve front stacking order.
+  * Add bottom-left tools menu (Undo/Redo, Formatting, Bring all forward, Settings, Quit)
     and expand right-click header menu.
   * Enable drag-anywhere (click-drag >= 6px inside body; Shift+Drag to select text).
   * Harden timer/debouncer cleanup on window destroy and flush before roll-up.
 
- -- Derick <derickbwalya50@gmail.com>  Fri, 11 Dec 2026 15:53:37 +0200
+ -- Derick <derickbwalya50@gmail.com>  Fri, 11 Dec 2026 16:49:04 +0200
 
 desknote (0.1.0-1) UNRELEASED; urgency=medium
 

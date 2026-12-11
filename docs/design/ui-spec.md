@@ -55,7 +55,7 @@ Font family (Sans/Mono) and size (10–16pt, default 11.5) are **global settings
 - Shadow: `0 2px 8px` black 25% (compositing on only); none when off
 - Inner padding: 12px sides/bottom, 8px under header
 - Header height: 24px
-- Default size: 320 × 300 px; Minimum size: 180 × 110 px
+- Default size: 420 × 380 px; Minimum size: 180 × 110 px
 - Resize from any edge/corner (7px perimeter) or bottom-right grip (18 × 18 px, three diagonal lines in muted ink at 50%)
 
 ### 2.5 Icons

@@ -18,8 +18,8 @@ from ..core.note_service import NoteService  # noqa: E402
 from ..core.settings import AppSettings  # noqa: E402
 
 ROLLED_UP_HEIGHT = 52
-DEFAULT_WIDTH = 320
-DEFAULT_HEIGHT = 300
+DEFAULT_WIDTH = 420
+DEFAULT_HEIGHT = 400
 MIN_WIDTH = 180
 MIN_HEIGHT = 110
 EDGE_MARGIN = 7
@@ -99,11 +99,9 @@ class NoteWindow(Gtk.Window):
         settings: AppSettings,
         on_new: Callable[[], None],
         on_peek: Callable[[], None],
-        on_trash_window: Callable[[], None],
         on_settings: Callable[[], None],
         on_quit: Callable[[], None],
-        on_trash: Callable[[str], None],
-        on_undo_trash: Callable[[], None],
+        on_delete: Callable[[str], None],
         on_unpeek: Callable[[], None],
     ):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
@@ -112,13 +110,15 @@ class NoteWindow(Gtk.Window):
         self._settings = settings
         self._on_new = on_new
         self._on_peek = on_peek
-        self._on_trash_window = on_trash_window
         self._on_settings = on_settings
         self._on_quit = on_quit
-        self._on_trash = on_trash
-        self._on_undo_trash = on_undo_trash
+        self._on_delete = on_delete
         self._on_unpeek = on_unpeek
         self._drag_origin: tuple[float, float, int] | None = None
+        self._undo_stack: list[tuple[str, int]] = []
+        self._redo_stack: list[tuple[str, int]] = []
+        self._last_snapshot: tuple[str, int] = (note.content, len(note.content))
+        self._undoing = False
 
         self._peeking = False
         self._hovered = False
@@ -656,18 +656,13 @@ class NoteWindow(Gtk.Window):
 
     def _apply_stacking(self) -> None:
         ctx = self.get_style_context()
+        self.set_keep_below(False)
         if self.note.on_top:
             ctx.add_class("note-pinned")
-            self.set_keep_below(False)
             self.set_keep_above(True)
-        elif self._peeking or self.has_toplevel_focus():
-            ctx.remove_class("note-pinned")
-            self.set_keep_above(False)
-            self.set_keep_below(False)
         else:
             ctx.remove_class("note-pinned")
             self.set_keep_above(False)
-            self.set_keep_below(True)
 
         if self.has_toplevel_focus():
             ctx.add_class("note-active")
@@ -684,8 +679,12 @@ class NoteWindow(Gtk.Window):
         """Raise note above normal windows during peek without stealing focus."""
         self._peeking = peeking
         self._apply_stacking()
-        if peeking and self.get_window() is not None:
-            self.get_window().raise_()
+        win = self.get_window()
+        if win is not None:
+            if peeking:
+                win.raise_()
+            elif not self.note.on_top:
+                win.lower()
 
     def focus_editor(self) -> None:
         """Bring note forward and place cursor in the text editor."""
@@ -787,11 +786,14 @@ class NoteWindow(Gtk.Window):
             ("New note (Ctrl+N)", self._on_new),
             ("Bring all forward (Super+Shift+N)", self._on_peek),
             (None, None),
+            ("Undo (Ctrl+Z)", self.undo_text),
+            ("Redo (Ctrl+Shift+Z)", self.redo_text),
+            (None, None),
             ("Bold (Ctrl+Shift+B)", lambda: self._wrap_selection("**")),
             ("Italic (Ctrl+I)", lambda: self._wrap_selection("*")),
+            ("Bullet list (Ctrl+Shift+U)", self._toggle_bullet_line),
             ("Checklist item (Ctrl+Shift+L)", self._toggle_checklist_line),
             (None, None),
-            ("Trash…", self._on_trash_window),
             ("Settings…", self._on_settings),
             (None, None),
             ("Quit", self._on_quit),
@@ -846,6 +848,25 @@ class NoteWindow(Gtk.Window):
         buf.begin_user_action()
         buf.delete(s, e)
         buf.insert(s, replacement)
+        buf.end_user_action()
+        self._textview.grab_focus()
+
+    def _toggle_bullet_line(self) -> None:
+        buf = self._textview.get_buffer()
+        it = buf.get_iter_at_mark(buf.get_insert())
+        line_start = buf.get_iter_at_line(it.get_line())
+        line_end = line_start.copy()
+        if not line_end.ends_line():
+            line_end.forward_to_line_end()
+        line = buf.get_text(line_start, line_end, True)
+        buf.begin_user_action()
+        m = re.match(r"^([ \t]*)• (.*)$", line)
+        if m:
+            new_line = f"{m.group(1)}{m.group(2)}"
+        else:
+            new_line = f"• {line}"
+        buf.delete(line_start, line_end)
+        buf.insert(line_start, new_line)
         buf.end_user_action()
         self._textview.grab_focus()
 
@@ -908,16 +929,12 @@ class NoteWindow(Gtk.Window):
         menu.append(roll_item)
 
         menu.append(Gtk.SeparatorMenuItem())
-        trash_win_item = Gtk.MenuItem(label="Trash…")
-        trash_win_item.connect("activate", lambda *_: self._on_trash_window())
-        menu.append(trash_win_item)
-
         settings_item = Gtk.MenuItem(label="Settings…")
         settings_item.connect("activate", lambda *_: self._on_settings())
         menu.append(settings_item)
 
         menu.append(Gtk.SeparatorMenuItem())
-        del_item = Gtk.MenuItem(label="Delete (Ctrl+W)")
+        del_item = Gtk.MenuItem(label="Delete permanently (Ctrl+W)")
         del_item.connect("activate", lambda *_: self._trash_self())
         menu.append(del_item)
 
@@ -1036,12 +1053,28 @@ class NoteWindow(Gtk.Window):
         if ctrl and not shift and event.keyval in (Gdk.KEY_i, Gdk.KEY_I):
             self._wrap_selection("*")
             return True
+        if ctrl and shift and event.keyval in (Gdk.KEY_U, Gdk.KEY_u):
+            self._toggle_bullet_line()
+            return True
         if ctrl and shift and event.keyval in (Gdk.KEY_L, Gdk.KEY_l):
             self._toggle_checklist_line()
             return True
         if ctrl and event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             self._toggle_checklist_line()
             return True
+        if not ctrl and event.keyval == Gdk.KEY_space:
+            buf = self._textview.get_buffer()
+            it = buf.get_iter_at_mark(buf.get_insert())
+            ls = buf.get_iter_at_line(it.get_line())
+            before = buf.get_text(ls, it, True)
+            if re.match(r"^[ \t]*[-*]$", before):
+                marker_pos = ls.copy()
+                marker_pos.forward_chars(len(before) - 1)
+                buf.begin_user_action()
+                buf.delete(marker_pos, it)
+                buf.insert(marker_pos, "• ")
+                buf.end_user_action()
+                return True
         if not ctrl and event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             buf = self._textview.get_buffer()
             it = buf.get_iter_at_mark(buf.get_insert())
@@ -1050,7 +1083,7 @@ class NoteWindow(Gtk.Window):
             if not le.ends_line():
                 le.forward_to_line_end()
             line = buf.get_text(ls, le, True)
-            m = re.match(r"^([ \t]*(?:[-*] \[[ xX]\] |\[[ xX]\] |[-*] ))(.*)$", line)
+            m = re.match(r"^([ \t]*(?:[-*] \[[ xX]\] |\[[ xX]\] |• |[-*] ))(.*)$", line)
             if m and it.get_line_offset() == len(line):
                 prefix, rest = m.group(1), m.group(2)
                 buf.begin_user_action()
@@ -1058,6 +1091,8 @@ class NoteWindow(Gtk.Window):
                     buf.delete(ls, le)
                 else:
                     next_prefix = re.sub(r"\[[xX]\]", "[ ]", prefix)
+                    if next_prefix.lstrip() in ("- ", "* "):
+                        next_prefix = re.sub(r"[-*] $", "• ", next_prefix)
                     buf.insert_at_cursor(f"\n{next_prefix}")
                 buf.end_user_action()
                 return True
@@ -1114,10 +1149,46 @@ class NoteWindow(Gtk.Window):
         self._apply_stacking()
         return False
 
-    def _on_text_changed(self, _buf: Gtk.TextBuffer) -> None:
+    def _apply_snapshot(self, text: str, cursor_offset: int) -> None:
+        buf = self._textview.get_buffer()
+        self._undoing = True
+        buf.set_text(text)
+        it = buf.get_iter_at_offset(min(cursor_offset, buf.get_char_count()))
+        buf.place_cursor(it)
+        self._apply_markdown_tags()
+        self._update_placeholder()
+        self._undoing = False
+        self._last_snapshot = (text, cursor_offset)
+        self._save_debouncer.poke()
+
+    def undo_text(self) -> None:
+        """Undo last text edit inside this note."""
+        if not self._undo_stack:
+            return
+        self._redo_stack.append(self._last_snapshot)
+        text, pos = self._undo_stack.pop()
+        self._apply_snapshot(text, pos)
+
+    def redo_text(self) -> None:
+        """Redo last undone text edit inside this note."""
+        if not self._redo_stack:
+            return
+        self._undo_stack.append(self._last_snapshot)
+        text, pos = self._redo_stack.pop()
+        self._apply_snapshot(text, pos)
+
+    def _on_text_changed(self, buf: Gtk.TextBuffer) -> None:
         self._update_placeholder()
         self._apply_markdown_tags()
-        if not self._syncing:
+        if not self._syncing and not self._undoing:
+            text = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), True)
+            pos = buf.get_iter_at_mark(buf.get_insert()).get_offset()
+            if text != self._last_snapshot[0]:
+                self._undo_stack.append(self._last_snapshot)
+                if len(self._undo_stack) > 100:
+                    self._undo_stack.pop(0)
+                self._redo_stack.clear()
+                self._last_snapshot = (text, pos)
             self._save_debouncer.poke()
 
     def _save_content(self) -> None:
@@ -1185,8 +1256,15 @@ class NoteWindow(Gtk.Window):
         if event.keyval in (Gdk.KEY_w, Gdk.KEY_W):
             self._trash_self()
             return True
+        shift = bool(event.state & Gdk.ModifierType.SHIFT_MASK)
         if event.keyval in (Gdk.KEY_z, Gdk.KEY_Z):
-            self._on_undo_trash()
+            if shift:
+                self.redo_text()
+            else:
+                self.undo_text()
+            return True
+        if event.keyval in (Gdk.KEY_y, Gdk.KEY_Y):
+            self.redo_text()
             return True
         return False
 
@@ -1197,7 +1275,7 @@ class NoteWindow(Gtk.Window):
         self.flush()
         self._cancel_blur_timers()
         if not _animations_enabled():
-            self._on_trash(self.note.id)
+            self._on_delete(self.note.id)
             return
         step = [0]
 
@@ -1207,7 +1285,7 @@ class NoteWindow(Gtk.Window):
             step[0] += 1
             self.set_opacity(max(0.0, 1.0 - step[0] / 6.0))
             if step[0] >= 6:
-                self._on_trash(self.note.id)
+                self._on_delete(self.note.id)
                 return False
             return True
 

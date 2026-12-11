@@ -27,8 +27,8 @@ class Note:
     color: NoteColor = NoteColor.YELLOW
     x: int = 0
     y: int = 0
-    width: int = 250
-    height: int = 250
+    width: int = 420
+    height: int = 400
     monitor: str = ""
     rolled_up: bool = False
     on_top: bool = False

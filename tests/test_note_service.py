@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-from datetime import datetime, timedelta, timezone
-
 import pytest
 
 from desknote.core.note_service import NoteService
@@ -31,24 +29,8 @@ def test_unknown_flag_rejected(svc):
         svc.set_flag(n.id, bogus=True)
 
 
-def test_trash_undo(svc):
-    n = svc.create("x")
-    svc.trash(n.id)
-    assert svc.active() == [] and len(svc.trashed()) == 1
-    assert svc.undo_trash().id == n.id
-    assert len(svc.active()) == 1
-
-
-def test_purge_after_30_days(svc):
-    n = svc.create("old")
-    svc.trash(n.id)
-    assert svc.purge_expired(datetime.now(timezone.utc) + timedelta(days=29)) == 0
-    assert svc.purge_expired(datetime.now(timezone.utc) + timedelta(days=31)) == 1
-
-
-def test_delete_forever(svc):
+def test_delete_permanent(svc):
     n = svc.create("gone")
-    svc.trash(n.id)
-    svc.delete_forever(n.id)
-    assert svc.trashed() == []
+    assert len(svc.active()) == 1
+    svc.delete(n.id)
     assert svc.active() == []

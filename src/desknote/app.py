@@ -22,7 +22,6 @@ from .data.settings_store import load_settings, save_settings  # noqa: E402
 from .platform import autostart, shortcuts  # noqa: E402
 from .ui.note_window import DEFAULT_HEIGHT, DEFAULT_WIDTH, NoteWindow, load_swatch_css  # noqa: E402
 from .ui.settings_window import SettingsWindow  # noqa: E402
-from .ui.trash_window import TrashWindow  # noqa: E402
 from .ui.tray import TrayIcon  # noqa: E402
 
 APP_ID = "org.desknote.Desknote"
@@ -63,7 +62,6 @@ class DesknoteApp(Gtk.Application):
         self._settings: AppSettings = AppSettings()
         self._windows: dict[str, NoteWindow] = {}
         self._tray: TrayIcon | None = None
-        self._trash_win: TrashWindow | None = None
         self._settings_win: SettingsWindow | None = None
         self._peeking = False
         self._started = False
@@ -77,17 +75,14 @@ class DesknoteApp(Gtk.Application):
         self._conn = connect(db_path())
         repo = NoteRepository(self._conn)
         self._service = NoteService(repo)
-        self._service.purge_expired()
         shortcuts.ensure_defaults()
 
         self._tray = TrayIcon(
             on_new=lambda: self._cmd_new(""),
             on_peek=self._cmd_peek,
-            on_trash=self._cmd_trash,
             on_settings=self._cmd_settings,
             on_quit=self._cmd_quit,
         )
-        self._update_tray_count()
 
         for note in self._service.active():
             self._rescue_and_open(note)
@@ -119,10 +114,6 @@ class DesknoteApp(Gtk.Application):
             self._cmd_new(" ".join(args[1:]))
         elif cmd == "peek":
             self._cmd_peek()
-        elif cmd == "restore":
-            self._cmd_restore()
-        elif cmd == "trash":
-            self._cmd_trash()
         elif cmd == "settings":
             self._cmd_settings()
         elif cmd == "quit":
@@ -139,10 +130,6 @@ class DesknoteApp(Gtk.Application):
             self._conn.close()
             self._conn = None
         Gtk.Application.do_shutdown(self)
-
-    def _update_tray_count(self) -> None:
-        if self._tray is not None and self._service is not None:
-            self._tray.update_trash_count(len(self._service.trashed()))
 
     def _on_settings_changed(self, settings: AppSettings) -> None:
         self._settings = settings
@@ -174,11 +161,9 @@ class DesknoteApp(Gtk.Application):
             settings=self._settings,
             on_new=lambda: self._cmd_new(""),
             on_peek=self._cmd_peek,
-            on_trash_window=self._cmd_trash,
             on_settings=self._cmd_settings,
             on_quit=self._cmd_quit,
-            on_trash=self._handle_trash,
-            on_undo_trash=self._cmd_restore,
+            on_delete=self._handle_delete,
             on_unpeek=lambda: self._set_peek(False),
         )
         self._windows[note.id] = win
@@ -215,43 +200,12 @@ class DesknoteApp(Gtk.Application):
         for win in self._windows.values():
             win.set_peek(peeking)
 
-    def _handle_trash(self, note_id: str) -> None:
+    def _handle_delete(self, note_id: str) -> None:
         assert self._service is not None
-        self._service.trash(note_id)
+        self._service.delete(note_id)
         win = self._windows.pop(note_id, None)
         if win is not None:
             win.destroy()
-        self._update_tray_count()
-        if self._trash_win is not None and self._trash_win.get_visible():
-            self._trash_win.refresh()
-
-    def _cmd_restore(self) -> None:
-        assert self._service is not None
-        note = self._service.undo_trash()
-        if note is not None:
-            win = self._rescue_and_open(note)
-            win.focus_editor()
-            self._update_tray_count()
-            if self._trash_win is not None and self._trash_win.get_visible():
-                self._trash_win.refresh()
-
-    def _on_restored_from_trash(self, note: Note) -> None:
-        win = self._rescue_and_open(note)
-        win.focus_editor()
-        self._update_tray_count()
-
-    def _cmd_trash(self) -> None:
-        assert self._service is not None
-        if self._trash_win is None:
-            self._trash_win = TrashWindow(
-                self._service,
-                self._on_restored_from_trash,
-                on_changed=self._update_tray_count,
-            )
-        else:
-            self._trash_win.refresh()
-        self._trash_win.show_all()
-        self._trash_win.present()
 
     def _cmd_settings(self) -> None:
         if self._settings_win is None:

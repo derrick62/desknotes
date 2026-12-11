@@ -4,12 +4,18 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and [
 ## [0.2.0] - 2026-12-11
 ### Added
 - Live Markdown-lite formatting (`**bold**` via `Ctrl+Shift+B`, `*italic*` via `Ctrl+I`, `` `code` ``, `[x]` strikethrough) while keeping SQLite storage plain text.
-- Clickable `[ ]` / `[x]` checklists (`Ctrl+Shift+L` / `Ctrl+Enter`) and `Enter` auto-continuation for bullet and checklist items.
-- Bottom-left `⋮` tools menu (and expanded header context menu) for one-click access to Formatting, Bring all forward, Trash, Settings, and Quit.
+- Round filled bullet points (`• ` from `- ` / `* ` or `Ctrl+Shift+U`), clickable `[ ]` / `[x]` checklists (`Ctrl+Shift+L` / `Ctrl+Enter`), and `Enter` auto-continuation.
+- Per-note text Undo (`Ctrl+Z`) and Redo (`Ctrl+Shift+Z` / `Ctrl+Y`).
+- Bottom-left `⋮` tools menu (and expanded header context menu) for one-click access to Undo/Redo, Formatting, Bring all forward, Settings, and Quit.
 - Drag-anywhere support (click-drag `>= 6px` from inside the note body; `Shift+Drag` or double-click to select text).
 
+### Changed
+- Removed the Trash component; deleting a note (`Ctrl+W` or delete button) now deletes it permanently.
+- Increased default new-note size to `420 × 380` px.
+- New notes open in front and preserve the user's stacking order when placed on top of other notes.
+
 ### Fixed
-- Added `Debouncer.cancel()` and `destroy` signal cleanup to cancel GLib timers and debouncers when a note is closed/trashed.
+- Added `Debouncer.cancel()` and `destroy` signal cleanup to cancel GLib timers and debouncers when a note is closed/deleted.
 - Released `TextView` GTK grab before `begin_move_drag` to prevent stuck text selection after dragging.
 - Synchronized `_menu_open` state on the `⋮` tools menu and flushed pending edits before rolling up a note.
 
