@@ -40,6 +40,7 @@ class SettingsWindow(Gtk.Window):
         set_shortcut: Callable[[str, str], tuple[bool, str]],
         get_autostart: Callable[[], bool],
         set_autostart: Callable[[bool], None],
+        xfce_shortcuts_supported: bool = True,
     ):
         super().__init__(title="Desknote — Settings")
         self._settings = settings
@@ -48,6 +49,7 @@ class SettingsWindow(Gtk.Window):
         self._set_shortcut = set_shortcut
         self._get_autostart = get_autostart
         self._set_autostart = set_autostart
+        self._xfce_supported = xfce_shortcuts_supported
         self._capturing: str | None = None
         self._syncing = False
 
@@ -196,6 +198,7 @@ class SettingsWindow(Gtk.Window):
         about.set_line_wrap(True)
         about.set_markup(
             "Desknote 0.1.0 · GPL-3.0-or-later\n"
+            "Maintainer: Derick &lt;derickbwalya50@gmail.com&gt;\n"
             "Notes are stored unencrypted (SQLite mode 600).\n"
             "<span size='small'>Kali Linux™ is a trademark of OffSec.</span>"
         )
@@ -208,7 +211,17 @@ class SettingsWindow(Gtk.Window):
         shortcuts = self._get_shortcuts()
         self._new_btn.set_label(shortcuts.get("new") or "(unbound — click to set)")
         self._peek_btn.set_label(shortcuts.get("peek") or "(unbound — click to set)")
-        self._shortcut_status.set_text("")
+        self._new_btn.set_sensitive(self._xfce_supported)
+        self._peek_btn.set_sensitive(self._xfce_supported)
+        if not self._xfce_supported:
+            self._shortcut_status.set_text(
+                "Global shortcuts auto-configure on Xfce; on this desktop, bind "
+                "'desknote new' and 'desknote peek' in your system shortcut settings."
+            )
+            self._shortcut_status.get_style_context().add_class("dim-label")
+        else:
+            self._shortcut_status.set_text("")
+            self._shortcut_status.get_style_context().remove_class("dim-label")
         self._autostart_sw.set_active(self._get_autostart())
         self._paper_radio.set_active(self._settings.theme_style == "paper")
         self._classic_radio.set_active(self._settings.theme_style == "classic")

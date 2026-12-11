@@ -2,6 +2,7 @@
 """Xfce global keyboard shortcuts via xfconf-query."""
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 
@@ -27,6 +28,14 @@ def _accel_variants(accel: str) -> tuple[str, ...]:
     if "<Primary>" in norm:
         variants.append(norm.replace("<Primary>", "<Control>"))
     return tuple(dict.fromkeys(variants))
+
+
+def is_xfce_available() -> bool:
+    """Return True when running on Xfce (or unset DE) with xfconf-query installed."""
+    if shutil.which("xfconf-query") is None:
+        return False
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+    return not desktop or "xfce" in desktop
 
 
 def _xfconf(*args: str) -> subprocess.CompletedProcess[str] | None:

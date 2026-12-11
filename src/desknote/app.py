@@ -258,6 +258,7 @@ class DesknoteApp(Gtk.Application):
                 set_shortcut=shortcuts.set_shortcut,
                 get_autostart=autostart.is_enabled,
                 set_autostart=autostart.set_enabled,
+                xfce_shortcuts_supported=shortcuts.is_xfce_available(),
             )
         else:
             self._settings_win.refresh()

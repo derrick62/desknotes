@@ -3,8 +3,9 @@
 One architecture-independent `.deb` (pure Python; x64 and ARM64).
 
 ```
-Depends: python3 (>= 3.11), python3-gi, gir1.2-gtk-3.0,
-         gir1.2-ayatanaappindicator3-0.1, xfconf
+Depends: python3 (>= 3.11), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0,
+         gir1.2-ayatanaappindicator3-0.1
+Recommends: xfconf
 ```
 Build: debhelper + pybuild.
 ```bash
