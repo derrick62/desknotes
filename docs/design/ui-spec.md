@@ -55,8 +55,8 @@ Font family (Sans/Mono) and size (10–16pt, default 11.5) are **global settings
 - Shadow: `0 2px 8px` black 25% (compositing on only); none when off
 - Inner padding: 12px sides/bottom, 8px under header
 - Header height: 24px
-- Default size: 260 × 240 px; Minimum size: 160 × 96 px
-- Resize grip: bottom-right, 14 × 14 px, three diagonal lines in muted ink at 50%
+- Default size: 320 × 300 px; Minimum size: 180 × 110 px
+- Resize from any edge/corner (7px perimeter) or bottom-right grip (18 × 18 px, three diagonal lines in muted ink at 50%)
 
 ### 2.5 Icons
 Adwaita symbolic icons, recoloured to ink via CSS (`-gtk-icon-style: symbolic`, 14px icon in a 24px hit area):
@@ -67,11 +67,14 @@ Adwaita symbolic icons, recoloured to ink via CSS (`-gtk-icon-style: symbolic`, 
 
 ---
 
-## 3. Note anatomy & states
-- Header controls fade in over 120 ms on hover or focus; fade out 400 ms after pointer leaves if unfocused.
-- State markers (12px) remain visible in the header's right corner even when controls are hidden.
+## 3. Note anatomy, styles & states
+- **Note styles (Settings → Appearance):**
+  - **Paper (default):** Warm paper palette, auto-hiding header controls (120 ms fade-in on hover/focus, 400 ms fade-out on leave), resting 12px state markers, Cairo bar-mask blur overlay.
+  - **Classic:** Classic pastels (`#fff7a8`, `#ffc9de`, `#c9f2c7`, `#c7e2ff`, `#e0ccff`, `#ffd9ae`), always-visible header controls, soft `text-shadow` blur.
+  - **Glass:** Pure GTK 3 clear translucent tinted glass (`22%` fill + diagonal sheen + specular border), auto-hiding header controls, frosted-glass blur veil.
+- Header layout: `[●]` (Colour) on the left; `[📌]` (Pin), `[👁]` (Blur), `[🗑]` (Delete) on the right; non-intrusive `+` (New note) in the bottom-left footer.
 - Empty note shows placeholder "Type a reminder…" in muted ink; disappears on first keystroke and is never saved.
-- Blur uses a drawn mask overlay over the text; reveals on 300 ms hover (default) or click-only per global setting, hides 800 ms after leave or on focus-out.
+- Blur reveals on 300 ms hover (default) or click-only per global setting, hides 800 ms after leave or on focus-out.
 - Peek (`Super+Shift+N`) raises all notes without stealing keyboard focus; `Esc` lowers them.
 - Rolled up: height = header + one line (~52px), first line with ellipsis, not editable until expanded (`Ctrl+R` or double-click header).
 

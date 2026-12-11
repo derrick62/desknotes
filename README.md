@@ -11,7 +11,7 @@ and take under a second to capture. One key brings them all forward.
 ## Quick start (once packaged)
 
 ```bash
-sudo apt install ./desknote_0.1.0_all.deb
+sudo apt install ./desknote_0.1.0-1_all.deb
 desknote new "check nmap results on 10.0.0.5"
 desknote peek          # raise all notes; run again (or Esc) to send them back
 ```
@@ -33,7 +33,7 @@ Encryption is a v2 candidate: see [ADR 0001](docs/adr/0001-no-encryption-in-v1.m
 |---|---|
 | Product | [vision](docs/product/vision.md), [requirements](docs/product/requirements.md), [roadmap](docs/product/roadmap.md) |
 | Design | [UX principles](docs/design/ux-principles.md), [UI spec](docs/design/ui-spec.md), [shortcuts](docs/design/shortcuts.md) |
-| Architecture | [overview](docs/architecture/overview.md), [data model](docs/architecture/data-model.md), [window behaviour](docs/architecture/window-behaviour.md), [security](docs/architecture/security.md), [packaging](docs/architecture/packaging.md) |
+| Architecture | [overview](docs/architecture/overview.md), [data model](docs/architecture/data-model.md), [window behaviour](docs/architecture/window-behaviour.md), [security](docs/architecture/security.md), [packaging](docs/architecture/packaging.md), [packaging guide](docs/packaging-guide.md) |
 | Specs | [decisions](docs/specs/decisions.md), [testing](docs/specs/testing.md), [original spec sheet](docs/specs/source/spec-sheet.pdf) |
 | ADRs | [docs/adr/](docs/adr/) |
 

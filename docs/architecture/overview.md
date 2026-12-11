@@ -28,7 +28,8 @@ Window hints (keep-below etc.) live in `ui/` beside the views: they control how 
 arguments to the running app and exits. No custom sockets.
 
 ## Key components
-- `core/note_service.py`: create, edit, trash, restore, purge, set colour/pin/blur/roll-up.
+- `core/note_service.py`: create, edit, trash, restore, delete_forever, purge, set colour/pin/blur/roll-up.
+- `core/settings.py` & `data/settings_store.py`: global appearance and blur settings persisted to `settings.json` (mode `600`).
 - `core/autosave.py`: 500 ms debounce, injectable clock/scheduler so it is testable without GTK.
 - `core/placement.py`: new-note position near pointer, off-screen rescue, per-monitor clamping (pure geometry).
 - `data/note_repository.py`: the only SQL. Interface is a `Protocol` in `core`, so v2 encryption replaces/wraps this layer only.
