@@ -102,8 +102,25 @@ class SettingsWindow(Gtk.Window):
         root.pack_start(self._section_label("Appearance"), False, False, 0)
         grid = Gtk.Grid(column_spacing=12, row_spacing=8)
 
+        # Note style (Paper vs Classic vs Glass)
+        grid.attach(Gtk.Label(label="Note style:", xalign=0), 0, 0, 1, 1)
+        style_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self._paper_radio = Gtk.RadioButton.new_with_label_from_widget(None, "Paper")
+        self._classic_radio = Gtk.RadioButton.new_with_label_from_widget(self._paper_radio, "Classic")
+        self._glass_radio = Gtk.RadioButton.new_with_label_from_widget(self._paper_radio, "Glass")
+        self._paper_radio.set_tooltip_text("Warm paper colours, auto-hiding controls, bar-mask blur")
+        self._classic_radio.set_tooltip_text("Classic pastels, always-visible controls, soft text blur")
+        self._glass_radio.set_tooltip_text("Translucent tinted glass with specular highlight (requires compositing)")
+        self._paper_radio.connect("toggled", self._on_style_toggled)
+        self._classic_radio.connect("toggled", self._on_style_toggled)
+        self._glass_radio.connect("toggled", self._on_style_toggled)
+        style_box.pack_start(self._paper_radio, False, False, 0)
+        style_box.pack_start(self._classic_radio, False, False, 0)
+        style_box.pack_start(self._glass_radio, False, False, 0)
+        grid.attach(style_box, 1, 0, 1, 1)
+
         # Default colour swatches
-        grid.attach(Gtk.Label(label="Default colour:", xalign=0), 0, 0, 1, 1)
+        grid.attach(Gtk.Label(label="Default colour:", xalign=0), 0, 1, 1, 1)
         swatches = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self._color_btns: dict[NoteColor, Gtk.Button] = {}
         for c in NoteColor:
@@ -115,24 +132,24 @@ class SettingsWindow(Gtk.Window):
             b.connect("clicked", self._on_default_color, c)
             swatches.pack_start(b, False, False, 0)
             self._color_btns[c] = b
-        grid.attach(swatches, 1, 0, 1, 1)
+        grid.attach(swatches, 1, 1, 1, 1)
 
         # Font family
-        grid.attach(Gtk.Label(label="Font:", xalign=0), 0, 1, 1, 1)
+        grid.attach(Gtk.Label(label="Font:", xalign=0), 0, 2, 1, 1)
         font_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self._sans_radio = Gtk.RadioButton.new_with_label_from_widget(None, "Sans")
         self._mono_radio = Gtk.RadioButton.new_with_label_from_widget(self._sans_radio, "Mono")
         self._sans_radio.connect("toggled", self._on_font_toggled)
         font_box.pack_start(self._sans_radio, False, False, 0)
         font_box.pack_start(self._mono_radio, False, False, 0)
-        grid.attach(font_box, 1, 1, 1, 1)
+        grid.attach(font_box, 1, 2, 1, 1)
 
         # Text size
-        grid.attach(Gtk.Label(label="Text size (pt):", xalign=0), 0, 2, 1, 1)
+        grid.attach(Gtk.Label(label="Text size (pt):", xalign=0), 0, 3, 1, 1)
         adj = Gtk.Adjustment(value=self._settings.font_size, lower=MIN_FONT_SIZE, upper=MAX_FONT_SIZE, step_increment=0.5)
         self._size_spin = Gtk.SpinButton(adjustment=adj, digits=1)
         self._size_spin.connect("value-changed", self._on_size_changed)
-        grid.attach(self._size_spin, 1, 2, 1, 1)
+        grid.attach(self._size_spin, 1, 3, 1, 1)
         root.pack_start(grid, False, False, 0)
 
         # Live preview note
@@ -193,6 +210,9 @@ class SettingsWindow(Gtk.Window):
         self._peek_btn.set_label(shortcuts.get("peek") or "(unbound — click to set)")
         self._shortcut_status.set_text("")
         self._autostart_sw.set_active(self._get_autostart())
+        self._paper_radio.set_active(self._settings.theme_style == "paper")
+        self._classic_radio.set_active(self._settings.theme_style == "classic")
+        self._glass_radio.set_active(self._settings.theme_style == "glass")
         self._sans_radio.set_active(self._settings.font_family == "sans")
         self._mono_radio.set_active(self._settings.font_family == "mono")
         self._size_spin.set_value(self._settings.font_size)
@@ -203,6 +223,10 @@ class SettingsWindow(Gtk.Window):
 
     def _update_preview(self) -> None:
         ctx = self._preview_box.get_style_context()
+        ctx.remove_class("style-paper")
+        ctx.remove_class("style-classic")
+        ctx.remove_class("style-glass")
+        ctx.add_class(f"style-{self._settings.theme_style}")
         for c in NoteColor:
             ctx.remove_class(f"note-{c.value}")
         ctx.add_class(f"note-{self._settings.default_color.value}")
@@ -254,6 +278,17 @@ class SettingsWindow(Gtk.Window):
             self.hide()
             return True
         return False
+
+    def _on_style_toggled(self, btn: Gtk.RadioButton) -> None:
+        if not btn.get_active():
+            return
+        if self._paper_radio.get_active():
+            self._settings.theme_style = "paper"
+        elif self._classic_radio.get_active():
+            self._settings.theme_style = "classic"
+        else:
+            self._settings.theme_style = "glass"
+        self._emit_settings()
 
     def _on_default_color(self, _btn: Gtk.Button, color: NoteColor) -> None:
         self._settings.default_color = color

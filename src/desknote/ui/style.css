@@ -36,13 +36,102 @@
     border: 1px solid #3584e4;
 }
 
-/* Paper colour tokens */
+/* Paper colour tokens (default: Paper style) */
 .desknote-note.note-yellow, .desknote-note.note-yellow .note-paper { background-color: #FFF3A3; background-image: none; color: #1e1e1e; }
 .desknote-note.note-pink,   .desknote-note.note-pink   .note-paper { background-color: #FFC8DD; background-image: none; color: #1e1e1e; }
 .desknote-note.note-green,  .desknote-note.note-green  .note-paper { background-color: #C8EFC5; background-image: none; color: #1e1e1e; }
 .desknote-note.note-blue,   .desknote-note.note-blue   .note-paper { background-color: #C4E0FF; background-image: none; color: #1e1e1e; }
 .desknote-note.note-purple, .desknote-note.note-purple .note-paper { background-color: #DCCBFF; background-image: none; color: #1e1e1e; }
 .desknote-note.note-orange, .desknote-note.note-orange .note-paper { background-color: #FFD6A5; background-image: none; color: #1e1e1e; }
+
+/* Classic colour tokens (improved Classic style) */
+.desknote-note.style-classic.note-yellow, .desknote-note.style-classic.note-yellow .note-paper { background-color: #fff7a8; }
+.desknote-note.style-classic.note-pink,   .desknote-note.style-classic.note-pink   .note-paper { background-color: #ffc9de; }
+.desknote-note.style-classic.note-green,  .desknote-note.style-classic.note-green  .note-paper { background-color: #c9f2c7; }
+.desknote-note.style-classic.note-blue,   .desknote-note.style-classic.note-blue   .note-paper { background-color: #c7e2ff; }
+.desknote-note.style-classic.note-purple, .desknote-note.style-classic.note-purple .note-paper { background-color: #e0ccff; }
+.desknote-note.style-classic.note-orange, .desknote-note.style-classic.note-orange .note-paper { background-color: #ffd9ae; }
+
+.desknote-note.style-classic {
+    border: 1px solid rgba(0, 0, 0, 0.20);
+}
+
+.desknote-note.style-classic .note-header {
+    background-color: rgba(0, 0, 0, 0.06);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.desknote-note.style-classic.note-blurred .note-textview text,
+.desknote-note.style-classic.note-blurred .note-rollup-label {
+    color: transparent;
+    text-shadow: 0 0 8px rgba(30, 30, 30, 0.55);
+}
+
+/* Glass style (pure GTK 3 clear translucent glass + specular highlight & sheen) */
+.desknote-note.style-glass.composited {
+    background-color: transparent;
+    background-image: none;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.70);
+}
+
+.desknote-note.style-glass.composited.note-active {
+    border: 1px solid rgba(255, 255, 255, 0.78);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.desknote-note.style-glass.composited .note-paper {
+    background-image: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.22) 0%,
+        rgba(255, 255, 255, 0.04) 48%,
+        rgba(255, 255, 255, 0.12) 100%
+    );
+}
+
+.desknote-note.style-glass.composited.note-yellow .note-paper { background-color: rgba(255, 243, 163, 0.22); }
+.desknote-note.style-glass.composited.note-pink   .note-paper { background-color: rgba(255, 200, 221, 0.22); }
+.desknote-note.style-glass.composited.note-green  .note-paper { background-color: rgba(200, 239, 197, 0.22); }
+.desknote-note.style-glass.composited.note-blue   .note-paper { background-color: rgba(196, 224, 255, 0.22); }
+.desknote-note.style-glass.composited.note-purple .note-paper { background-color: rgba(220, 203, 255, 0.22); }
+.desknote-note.style-glass.composited.note-orange .note-paper { background-color: rgba(255, 214, 165, 0.22); }
+
+.desknote-note.style-glass.composited .note-header {
+    background-color: rgba(255, 255, 255, 0.14);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.desknote-note.style-glass.composited .note-header button,
+.desknote-note.style-glass.composited .note-header button image,
+.desknote-note.style-glass.composited .state-marker {
+    color: #f5f7fa;
+    -gtk-icon-shadow: 0 1px 2px rgba(0, 0, 0, 0.70);
+}
+
+.desknote-note.style-glass.composited .note-header button:hover {
+    background-color: rgba(255, 255, 255, 0.20);
+}
+
+.desknote-note.style-glass.composited .note-header button:checked {
+    background-color: rgba(255, 255, 255, 0.30);
+}
+
+.desknote-note.style-glass.composited .note-textview,
+.desknote-note.style-glass.composited .note-textview text,
+.desknote-note.style-glass.composited .note-rollup-label {
+    color: #f5f7fa;
+    caret-color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+
+.desknote-note.style-glass.composited .note-placeholder {
+    color: rgba(245, 247, 250, 0.72);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.desknote-note.style-glass.composited scrollbar slider {
+    background-color: rgba(255, 255, 255, 0.40);
+}
 
 /* Header strip */
 .desknote-note .note-header {

@@ -17,10 +17,11 @@ from ..core.note_service import NoteService  # noqa: E402
 from ..core.settings import AppSettings  # noqa: E402
 
 ROLLED_UP_HEIGHT = 52
-DEFAULT_WIDTH = 260
-DEFAULT_HEIGHT = 240
-MIN_WIDTH = 160
-MIN_HEIGHT = 96
+DEFAULT_WIDTH = 320
+DEFAULT_HEIGHT = 300
+MIN_WIDTH = 180
+MIN_HEIGHT = 110
+EDGE_MARGIN = 7
 
 _NOTE_CSS_PROVIDER: Gtk.CssProvider | None = None
 
@@ -95,6 +96,7 @@ class NoteWindow(Gtk.Window):
         note: Note,
         service: NoteService,
         settings: AppSettings,
+        on_new: Callable[[], None],
         on_trash: Callable[[str], None],
         on_undo_trash: Callable[[], None],
         on_unpeek: Callable[[], None],
@@ -103,6 +105,7 @@ class NoteWindow(Gtk.Window):
         self.note = note
         self._service = service
         self._settings = settings
+        self._on_new = on_new
         self._on_trash = on_trash
         self._on_undo_trash = on_undo_trash
         self._on_unpeek = on_unpeek
@@ -157,11 +160,15 @@ class NoteWindow(Gtk.Window):
             Gdk.EventMask.ENTER_NOTIFY_MASK
             | Gdk.EventMask.LEAVE_NOTIFY_MASK
             | Gdk.EventMask.FOCUS_CHANGE_MASK
+            | Gdk.EventMask.POINTER_MOTION_MASK
+            | Gdk.EventMask.BUTTON_PRESS_MASK
         )
         self.connect("focus-in-event", self._on_focus_in)
         self.connect("focus-out-event", self._on_focus_out)
         self.connect("enter-notify-event", self._on_enter)
         self.connect("leave-notify-event", self._on_leave)
+        self.connect("motion-notify-event", self._on_window_motion)
+        self.connect("button-press-event", self._on_window_press)
         self.connect("configure-event", self._on_configure)
         self.connect("key-press-event", self._on_key_press)
         self.connect("delete-event", lambda *_: True)
@@ -176,11 +183,18 @@ class NoteWindow(Gtk.Window):
         header_box.set_size_request(-1, 24)
         header_box.get_style_context().add_class("note-header")
 
-        # Left controls (fade in on hover/focus)
+        # Left controls: New note (+) and Colour picker
         self._left_revealer = Gtk.Revealer()
         self._left_revealer.set_transition_type(Gtk.RevealerTransitionType.CROSSFADE)
         self._left_revealer.set_transition_duration(120 if _animations_enabled() else 0)
         left_controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+
+        new_btn = Gtk.Button()
+        new_btn.set_image(Gtk.Image.new_from_icon_name("list-add-symbolic", Gtk.IconSize.MENU))
+        new_btn.set_tooltip_text("New note (Ctrl+N)")
+        new_btn.get_accessible().set_name("New note")
+        new_btn.connect("clicked", lambda *_: self._on_new())
+        left_controls.pack_start(new_btn, False, False, 0)
 
         # Colour picker button (filled dot in note's colour)
         color_btn = Gtk.MenuButton()
@@ -194,27 +208,6 @@ class NoteWindow(Gtk.Window):
         color_btn.add(dot)
         self._build_color_popover(color_btn)
         left_controls.pack_start(color_btn, False, False, 0)
-
-        # Pin on top toggle
-        self._pin_btn = Gtk.ToggleButton()
-        self._pin_btn.set_image(Gtk.Image.new_from_icon_name("view-pin-symbolic", Gtk.IconSize.MENU))
-        self._pin_btn.set_tooltip_text("Pin on top (Ctrl+P)")
-        self._pin_btn.get_accessible().set_name("Pin on top")
-        self._pin_btn.set_active(self.note.on_top)
-        self._pin_btn.connect("toggled", self._on_pin_toggled)
-        left_controls.pack_start(self._pin_btn, False, False, 0)
-
-        # Blur toggle
-        self._blur_btn = Gtk.ToggleButton()
-        self._blur_icon = Gtk.Image.new_from_icon_name("view-reveal-symbolic", Gtk.IconSize.MENU)
-        self._blur_btn.set_image(self._blur_icon)
-        self._blur_btn.set_tooltip_text(
-            "Hides text from onlookers and screen shares. Not encryption. (Ctrl+B)"
-        )
-        self._blur_btn.get_accessible().set_name("Blur")
-        self._blur_btn.set_active(self.note.blurred)
-        self._blur_btn.connect("toggled", self._on_blur_toggled)
-        left_controls.pack_start(self._blur_btn, False, False, 0)
 
         self._left_revealer.add(left_controls)
         header_box.pack_start(self._left_revealer, False, False, 0)
@@ -248,16 +241,39 @@ class NoteWindow(Gtk.Window):
         self._markers_box.pack_start(self._blur_marker, False, False, 0)
         header_box.pack_end(self._markers_box, False, False, 2)
 
-        # Right controls (Delete)
+        # Right controls: Pin, Blur, Delete grouped together
         self._right_revealer = Gtk.Revealer()
         self._right_revealer.set_transition_type(Gtk.RevealerTransitionType.CROSSFADE)
         self._right_revealer.set_transition_duration(120 if _animations_enabled() else 0)
+        right_controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+
+        self._pin_btn = Gtk.ToggleButton()
+        self._pin_btn.set_image(Gtk.Image.new_from_icon_name("view-pin-symbolic", Gtk.IconSize.MENU))
+        self._pin_btn.set_tooltip_text("Pin on top (Ctrl+P)")
+        self._pin_btn.get_accessible().set_name("Pin on top")
+        self._pin_btn.set_active(self.note.on_top)
+        self._pin_btn.connect("toggled", self._on_pin_toggled)
+        right_controls.pack_start(self._pin_btn, False, False, 0)
+
+        self._blur_btn = Gtk.ToggleButton()
+        self._blur_icon = Gtk.Image.new_from_icon_name("view-reveal-symbolic", Gtk.IconSize.MENU)
+        self._blur_btn.set_image(self._blur_icon)
+        self._blur_btn.set_tooltip_text(
+            "Hides text from onlookers and screen shares. Not encryption. (Ctrl+B)"
+        )
+        self._blur_btn.get_accessible().set_name("Blur")
+        self._blur_btn.set_active(self.note.blurred)
+        self._blur_btn.connect("toggled", self._on_blur_toggled)
+        right_controls.pack_start(self._blur_btn, False, False, 0)
+
         del_btn = Gtk.Button()
         del_btn.set_image(Gtk.Image.new_from_icon_name("edit-delete-symbolic", Gtk.IconSize.MENU))
         del_btn.set_tooltip_text("Delete (Ctrl+W)")
         del_btn.get_accessible().set_name("Delete")
         del_btn.connect("clicked", lambda *_: self._trash_self())
-        self._right_revealer.add(del_btn)
+        right_controls.pack_start(del_btn, False, False, 0)
+
+        self._right_revealer.add(right_controls)
         header_box.pack_end(self._right_revealer, False, False, 0)
 
         self._root.pack_start(header_box, False, False, 0)
@@ -339,7 +355,7 @@ class NoteWindow(Gtk.Window):
 
         grip = Gtk.EventBox()
         grip_area = Gtk.DrawingArea()
-        grip_area.set_size_request(14, 14)
+        grip_area.set_size_request(18, 18)
         grip_area.connect("draw", self._on_draw_grip)
         grip.add(grip_area)
         grip.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
@@ -380,9 +396,13 @@ class NoteWindow(Gtk.Window):
         color_btn.set_popover(self._color_popover)
 
     def apply_settings(self, settings: AppSettings) -> None:
-        """Apply global typography and blur reveal settings."""
+        """Apply global theme style, typography, and blur reveal settings."""
         self._settings = settings
         ctx = self.get_style_context()
+        ctx.remove_class("style-paper")
+        ctx.remove_class("style-classic")
+        ctx.remove_class("style-glass")
+        ctx.add_class(f"style-{settings.theme_style}")
         ctx.remove_class("font-sans")
         ctx.remove_class("font-mono")
         ctx.add_class(f"font-{settings.font_family}")
@@ -392,6 +412,11 @@ class NoteWindow(Gtk.Window):
         dur = 120 if _animations_enabled() else 0
         self._left_revealer.set_transition_duration(dur)
         self._right_revealer.set_transition_duration(dur)
+        if settings.theme_style == "classic":
+            self._set_controls_visible(True)
+        elif not self._hovered and not self.has_toplevel_focus() and not self._menu_open:
+            self._set_controls_visible(False)
+        self._apply_blur_state()
 
     def _on_grip_realize(self, widget: Gtk.Widget) -> None:
         win = widget.get_window()
@@ -401,10 +426,64 @@ class NoteWindow(Gtk.Window):
     def _on_draw_grip(self, _widget: Gtk.Widget, cr) -> bool:
         cr.set_source_rgba(0.29, 0.29, 0.29, 0.5)
         cr.set_line_width(1.2)
-        for offset in (3, 7, 11):
-            cr.move_to(13, offset)
-            cr.line_to(offset, 13)
+        for offset in (4, 9, 14):
+            cr.move_to(17, offset)
+            cr.line_to(offset, 17)
         cr.stroke()
+        return False
+
+    def _edge_at(self, x: float, y: float) -> Gdk.WindowEdge | None:
+        if self.note.rolled_up:
+            return None
+        w, h = self.get_size()
+        left = x <= EDGE_MARGIN
+        right = x >= w - EDGE_MARGIN
+        top = y <= EDGE_MARGIN
+        bottom = y >= h - EDGE_MARGIN
+        if bottom and right:
+            return Gdk.WindowEdge.SOUTH_EAST
+        if bottom and left:
+            return Gdk.WindowEdge.SOUTH_WEST
+        if top and right:
+            return Gdk.WindowEdge.NORTH_EAST
+        if top and left:
+            return Gdk.WindowEdge.NORTH_WEST
+        if right:
+            return Gdk.WindowEdge.EAST
+        if left:
+            return Gdk.WindowEdge.WEST
+        if bottom:
+            return Gdk.WindowEdge.SOUTH
+        return None
+
+    def _on_window_motion(self, _widget: Gtk.Widget, event: Gdk.EventMotion) -> bool:
+        win = self.get_window()
+        if win is None:
+            return False
+        edge = self._edge_at(event.x, event.y)
+        cursor_map = {
+            Gdk.WindowEdge.EAST: "ew-resize",
+            Gdk.WindowEdge.WEST: "ew-resize",
+            Gdk.WindowEdge.SOUTH: "ns-resize",
+            Gdk.WindowEdge.SOUTH_EAST: "nwse-resize",
+            Gdk.WindowEdge.NORTH_WEST: "nwse-resize",
+            Gdk.WindowEdge.SOUTH_WEST: "nesw-resize",
+            Gdk.WindowEdge.NORTH_EAST: "nesw-resize",
+        }
+        if edge is not None:
+            win.set_cursor(Gdk.Cursor.new_from_name(self.get_display(), cursor_map[edge]))
+        else:
+            win.set_cursor(None)
+        return False
+
+    def _on_window_press(self, _widget: Gtk.Widget, event: Gdk.EventButton) -> bool:
+        if event.button == 1:
+            edge = self._edge_at(event.x, event.y)
+            if edge is not None:
+                self.begin_resize_drag(
+                    edge, event.button, int(event.x_root), int(event.y_root), event.time
+                )
+                return True
         return False
 
     def _on_draw_blur_mask(self, widget: Gtk.Widget, cr) -> bool:
@@ -417,7 +496,8 @@ class NoteWindow(Gtk.Window):
             NoteColor.PURPLE: (0.863, 0.796, 1.0),
             NoteColor.ORANGE: (1.0, 0.839, 0.647),
         }[self.note.color]
-        cr.set_source_rgb(*paper_rgb)
+        alpha = 0.45 if self._settings.theme_style == "glass" else 1.0
+        cr.set_source_rgba(*paper_rgb, alpha)
         cr.rectangle(0, 0, alloc.width, alloc.height)
         cr.fill()
 
@@ -454,6 +534,8 @@ class NoteWindow(Gtk.Window):
         self._update_markers()
 
     def _schedule_hide_controls(self) -> None:
+        if self._settings.theme_style == "classic":
+            return
         if self._hide_controls_id:
             GLib.source_remove(self._hide_controls_id)
 
@@ -492,10 +574,22 @@ class NoteWindow(Gtk.Window):
             Gtk.IconSize.MENU,
         )
         self._textview.set_editable(not concealed and not self.note.rolled_up)
-        self._blur_mask.set_visible(concealed and not self.note.rolled_up)
-        self._rollup_mask.set_visible(concealed and self.note.rolled_up)
-        if self.note.rolled_up:
-            self._rollup_label.set_visible(not concealed)
+        ctx = self.get_style_context()
+        if self._settings.theme_style == "classic":
+            if concealed:
+                ctx.add_class("note-blurred")
+            else:
+                ctx.remove_class("note-blurred")
+            self._blur_mask.set_visible(False)
+            self._rollup_mask.set_visible(False)
+            if self.note.rolled_up:
+                self._rollup_label.set_visible(True)
+        else:
+            ctx.remove_class("note-blurred")
+            self._blur_mask.set_visible(concealed and not self.note.rolled_up)
+            self._rollup_mask.set_visible(concealed and self.note.rolled_up)
+            if self.note.rolled_up:
+                self._rollup_label.set_visible(not concealed)
         self._update_placeholder()
         self._update_markers()
 
@@ -772,7 +866,12 @@ class NoteWindow(Gtk.Window):
             self.note = self._service.edit(self.note.id, text)
 
     def _on_configure(self, _widget: Gtk.Widget, _event: Gdk.EventConfigure) -> bool:
-        if self.get_visible():
+        if not self.get_visible():
+            return False
+        x, y = self.get_position()
+        w, h = self.get_size()
+        target_h = self.note.height if self.note.rolled_up else h
+        if (x, y, w, target_h) != (self.note.x, self.note.y, self.note.width, self.note.height):
             self._geom_debouncer.poke()
         return False
 
@@ -810,6 +909,9 @@ class NoteWindow(Gtk.Window):
             if idx < len(colors):
                 self._on_color_selected(self, colors[idx])
                 return True
+        if event.keyval in (Gdk.KEY_n, Gdk.KEY_N):
+            self._on_new()
+            return True
         if event.keyval in (Gdk.KEY_p, Gdk.KEY_P):
             self._pin_btn.set_active(not self._pin_btn.get_active())
             return True

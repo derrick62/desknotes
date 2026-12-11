@@ -2,13 +2,14 @@
 """Gtk.Application: single instance over D-Bus, command handling, layer wiring."""
 from __future__ import annotations
 
+import signal
 import sqlite3
 
 import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, Gio, Gtk  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from .core.models import Note  # noqa: E402
 from .core.note_service import NoteService  # noqa: E402
@@ -90,7 +91,13 @@ class DesknoteApp(Gtk.Application):
 
         for note in self._service.active():
             self._rescue_and_open(note)
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, self._on_unix_signal)
         self._started = True
+
+    def _on_unix_signal(self) -> bool:
+        self.quit()
+        return False
 
     def do_activate(self) -> None:
         if not self._started:
@@ -165,6 +172,7 @@ class DesknoteApp(Gtk.Application):
             note=note,
             service=self._service,
             settings=self._settings,
+            on_new=lambda: self._cmd_new(""),
             on_trash=self._handle_trash,
             on_undo_trash=self._cmd_restore,
             on_unpeek=lambda: self._set_peek(False),
@@ -178,6 +186,12 @@ class DesknoteApp(Gtk.Application):
         px, py = _pointer_pos()
         area = _work_area_at(px, py)
         x, y = new_note_position(px, py, DEFAULT_WIDTH, DEFAULT_HEIGHT, area)
+        existing = {(w.note.x, w.note.y) for w in self._windows.values()}
+        while any(abs(x - ex) < 16 and abs(y - ey) < 16 for ex, ey in existing):
+            nx, ny = clamp_to_area(x + 28, y + 28, DEFAULT_WIDTH, DEFAULT_HEIGHT, area)
+            if (nx, ny) == (x, y):
+                break
+            x, y = nx, ny
         note = self._service.create(
             content=text,
             color=self._settings.default_color,

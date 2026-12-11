@@ -7,19 +7,22 @@ from desknote.data.settings_store import load_settings, save_settings
 
 
 def test_settings_clamping():
-    s = AppSettings(default_color="blue", font_family="invalid", font_size=99, blur_reveal_mode="nope")
+    s = AppSettings(theme_style="bogus", default_color="blue", font_family="invalid", font_size=99, blur_reveal_mode="nope")
+    assert s.theme_style == "paper"
     assert s.default_color == NoteColor.BLUE
     assert s.font_family == "sans"
     assert s.font_size == MAX_FONT_SIZE
     assert s.blur_reveal_mode == "hover"
 
-    s2 = AppSettings(font_size=2)
+    s2 = AppSettings(theme_style="glass", font_size=2)
+    assert s2.theme_style == "glass"
     assert s2.font_size == MIN_FONT_SIZE
 
 
 def test_settings_round_trip_and_mode_600(tmp_path):
     p = tmp_path / "settings.json"
     orig = AppSettings(
+        theme_style="classic",
         default_color=NoteColor.GREEN,
         font_family="mono",
         font_size=13.0,

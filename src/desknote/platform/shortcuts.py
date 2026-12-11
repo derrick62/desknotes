@@ -16,6 +16,19 @@ DEFAULTS = {
 }
 
 
+def normalize_accel(accel: str) -> str:
+    """Normalize GTK accelerator strings for consistent xfconf matching."""
+    return accel.strip().replace("<Control>", "<Primary>").replace("<Ctrl>", "<Primary>")
+
+
+def _accel_variants(accel: str) -> tuple[str, ...]:
+    norm = normalize_accel(accel)
+    variants = [norm]
+    if "<Primary>" in norm:
+        variants.append(norm.replace("<Primary>", "<Control>"))
+    return tuple(dict.fromkeys(variants))
+
+
 def _xfconf(*args: str) -> subprocess.CompletedProcess[str] | None:
     if shutil.which("xfconf-query") is None:
         return None
@@ -52,35 +65,45 @@ def get_shortcuts() -> dict[str, str]:
     return result
 
 
+def find_conflict(accel: str, ignore_action: str | None = None) -> str | None:
+    """Return the existing command claiming accel (or None if free)."""
+    if not accel:
+        return None
+    ignore_cmd = COMMANDS.get(ignore_action or "")
+    for variant in _accel_variants(accel):
+        for prefix in ("/commands/custom", "/commands/default"):
+            res = _xfconf("-p", f"{prefix}/{variant}")
+            if res is not None and res.returncode == 0:
+                existing = res.stdout.strip()
+                if existing and existing != ignore_cmd:
+                    return existing
+    return None
+
+
 def is_shortcut_free(accel: str, ignore_action: str | None = None) -> bool:
     """Return True if accel is not claimed by another command in xfconf."""
     if not accel:
         return False
-    ignore_cmd = COMMANDS.get(ignore_action or "")
-    for prefix in ("/commands/custom", "/commands/default"):
-        res = _xfconf("-p", f"{prefix}/{accel}")
-        if res is not None and res.returncode == 0:
-            existing = res.stdout.strip()
-            if existing and existing != ignore_cmd:
-                return False
-    return True
+    return find_conflict(accel, ignore_action=ignore_action) is None
 
 
 def set_shortcut(action: str, accel: str) -> tuple[bool, str]:
     """Bind action ('new' or 'peek') to accel if free. Returns (ok, message)."""
     if action not in COMMANDS:
         return False, f"Unknown action: {action}"
-    if not accel:
+    norm = normalize_accel(accel)
+    if not norm:
         return False, "Shortcut cannot be empty"
-    if not is_shortcut_free(accel, ignore_action=action):
-        return False, f"Shortcut {accel} is already in use"
+    conflict = find_conflict(norm, ignore_action=action)
+    if conflict is not None:
+        return False, f"Shortcut {norm} is already used by '{conflict}'"
 
     cmd = COMMANDS[action]
     for prop, existing_cmd in _list_custom_bindings().items():
-        if existing_cmd == cmd and prop != f"/commands/custom/{accel}":
+        if existing_cmd == cmd and prop != f"/commands/custom/{norm}":
             _xfconf("-p", prop, "-r")
 
-    res = _xfconf("-p", f"/commands/custom/{accel}", "-n", "-t", "string", "-s", cmd)
+    res = _xfconf("-p", f"/commands/custom/{norm}", "-n", "-t", "string", "-s", cmd)
     if res is None:
         return False, "xfconf-query not found"
     if res.returncode != 0:

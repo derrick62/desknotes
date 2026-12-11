@@ -17,6 +17,7 @@ def load_settings(path: Path) -> AppSettings:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
         return AppSettings(
+            theme_style=raw.get("theme_style", "paper"),
             default_color=raw.get("default_color", "yellow"),
             font_family=raw.get("font_family", "sans"),
             font_size=raw.get("font_size", 11.5),
