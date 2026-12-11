@@ -133,6 +133,42 @@
     background-color: rgba(255, 255, 255, 0.40);
 }
 
+/* Conceal underlying text completely under Paper/Glass blur masks */
+.desknote-note.note-concealed .note-textview text,
+.desknote-note.note-concealed .note-rollup-label {
+    color: transparent;
+    text-shadow: none;
+}
+
+/* Non-intrusive bottom-left + button */
+.desknote-note .note-add-fab {
+    min-width: 20px;
+    min-height: 20px;
+    padding: 0;
+    margin: 0 0 2px 4px;
+    border-radius: 10px;
+    border: none;
+    box-shadow: none;
+    background-color: transparent;
+    background-image: none;
+    color: rgba(30, 30, 30, 0.45);
+    -gtk-icon-style: symbolic;
+}
+
+.desknote-note .note-add-fab:hover {
+    background-color: rgba(0, 0, 0, 0.10);
+    color: #1e1e1e;
+}
+
+.desknote-note.style-glass.composited .note-add-fab {
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.desknote-note.style-glass.composited .note-add-fab:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+    color: #f5f7fa;
+}
+
 /* Header strip */
 .desknote-note .note-header {
     min-height: 24px;

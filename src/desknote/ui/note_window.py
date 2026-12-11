@@ -183,18 +183,11 @@ class NoteWindow(Gtk.Window):
         header_box.set_size_request(-1, 24)
         header_box.get_style_context().add_class("note-header")
 
-        # Left controls: New note (+) and Colour picker
+        # Left controls: Colour picker
         self._left_revealer = Gtk.Revealer()
         self._left_revealer.set_transition_type(Gtk.RevealerTransitionType.CROSSFADE)
         self._left_revealer.set_transition_duration(120 if _animations_enabled() else 0)
         left_controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
-
-        new_btn = Gtk.Button()
-        new_btn.set_image(Gtk.Image.new_from_icon_name("list-add-symbolic", Gtk.IconSize.MENU))
-        new_btn.set_tooltip_text("New note (Ctrl+N)")
-        new_btn.get_accessible().set_name("New note")
-        new_btn.connect("clicked", lambda *_: self._on_new())
-        left_controls.pack_start(new_btn, False, False, 0)
 
         # Colour picker button (filled dot in note's colour)
         color_btn = Gtk.MenuButton()
@@ -347,8 +340,16 @@ class NoteWindow(Gtk.Window):
 
         self._root.pack_start(self._content_stack, True, True, 0)
 
-        # Bottom-right resize grip (14x14 three diagonal lines)
+        # Bottom bar: non-intrusive + button (left) and resize grip (right)
         footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        add_btn = Gtk.Button()
+        add_btn.set_image(Gtk.Image.new_from_icon_name("list-add-symbolic", Gtk.IconSize.MENU))
+        add_btn.set_tooltip_text("New note (Ctrl+N)")
+        add_btn.get_accessible().set_name("New note")
+        add_btn.get_style_context().add_class("note-add-fab")
+        add_btn.connect("clicked", lambda *_: self._on_new())
+        footer.pack_start(add_btn, False, False, 0)
+
         spacer = Gtk.Box()
         spacer.set_hexpand(True)
         footer.pack_start(spacer, True, True, 0)
@@ -488,20 +489,25 @@ class NoteWindow(Gtk.Window):
 
     def _on_draw_blur_mask(self, widget: Gtk.Widget, cr) -> bool:
         alloc = widget.get_allocation()
-        paper_rgb = {
-            NoteColor.YELLOW: (1.0, 0.953, 0.639),
-            NoteColor.PINK: (1.0, 0.784, 0.867),
-            NoteColor.GREEN: (0.784, 0.937, 0.773),
-            NoteColor.BLUE: (0.769, 0.878, 1.0),
-            NoteColor.PURPLE: (0.863, 0.796, 1.0),
-            NoteColor.ORANGE: (1.0, 0.839, 0.647),
-        }[self.note.color]
-        alpha = 0.45 if self._settings.theme_style == "glass" else 1.0
-        cr.set_source_rgba(*paper_rgb, alpha)
-        cr.rectangle(0, 0, alloc.width, alloc.height)
-        cr.fill()
+        if self._settings.theme_style == "glass":
+            cr.set_source_rgba(1.0, 1.0, 1.0, 0.14)
+            cr.rectangle(0, 0, alloc.width, alloc.height)
+            cr.fill()
+            cr.set_source_rgba(1.0, 1.0, 1.0, 0.28)
+        else:
+            paper_rgb = {
+                NoteColor.YELLOW: (1.0, 0.953, 0.639),
+                NoteColor.PINK: (1.0, 0.784, 0.867),
+                NoteColor.GREEN: (0.784, 0.937, 0.773),
+                NoteColor.BLUE: (0.769, 0.878, 1.0),
+                NoteColor.PURPLE: (0.863, 0.796, 1.0),
+                NoteColor.ORANGE: (1.0, 0.839, 0.647),
+            }[self.note.color]
+            cr.set_source_rgb(*paper_rgb)
+            cr.rectangle(0, 0, alloc.width, alloc.height)
+            cr.fill()
+            cr.set_source_rgba(0.12, 0.12, 0.12, 0.22)
 
-        cr.set_source_rgba(0.12, 0.12, 0.12, 0.22)
         y = 12
         idx = 0
         widths = (0.78, 0.62, 0.84, 0.50)
@@ -576,6 +582,7 @@ class NoteWindow(Gtk.Window):
         self._textview.set_editable(not concealed and not self.note.rolled_up)
         ctx = self.get_style_context()
         if self._settings.theme_style == "classic":
+            ctx.remove_class("note-concealed")
             if concealed:
                 ctx.add_class("note-blurred")
             else:
@@ -586,6 +593,10 @@ class NoteWindow(Gtk.Window):
                 self._rollup_label.set_visible(True)
         else:
             ctx.remove_class("note-blurred")
+            if concealed:
+                ctx.add_class("note-concealed")
+            else:
+                ctx.remove_class("note-concealed")
             self._blur_mask.set_visible(concealed and not self.note.rolled_up)
             self._rollup_mask.set_visible(concealed and self.note.rolled_up)
             if self.note.rolled_up:
